@@ -109,10 +109,13 @@ function configurePort (name, params, response) {
         console.log('Updating an existing Netem port');
         // not sure if this should just update the params that are included,
         // over the top of what is already set, or set them back to defaults
+        var old = netemPort;
         netemPort = new NetemPort(params);
         netemPort.name = name;
         netemPort.save();
-        netemCommands = NetemCommands.build(netemPort, 'change');
+        var dropped = function (key) { return Boolean(old[key]) && !netemPort[key]; };
+        netemCommands = NetemCommands.build(netemPort, 'change',
+                                            {readd: dropped('slot') || dropped('corruption')});
       }
 
       console.log('Running:\n'+JSON.stringify(netemCommands));
