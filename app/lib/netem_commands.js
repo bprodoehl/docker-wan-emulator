@@ -6,7 +6,11 @@ var getParam = function(param, def) {
   return param;
 };
 
-exports.build = function (netemPort, operation) {
+// options.readd: this config drops a slot or corruption the port's netem has. `tc qdisc
+// change` keeps any netem setting the command omits, and those are sent only when set,
+// so the ifb netem is deleted and added instead; that drops the packets it holds.
+exports.build = function (netemPort, operation, options) {
+  options = options || {};
   var commands = [];
   console.log('Building commands for '+JSON.stringify(netemPort));
 
@@ -53,7 +57,14 @@ exports.build = function (netemPort, operation) {
     var netem_parent = "root";
     var netem_used = false;
 
-    cmd_str = "sudo tc qdisc "+operation+" dev "+ifb_iface+" "+
+    var netem_operation = operation;
+    if (operation == "change" && options.readd) {
+      commands.push({ignoreError: true,
+                     cmd: "sudo tc qdisc del dev "+ifb_iface+" "+netem_parent});
+      netem_operation = "add";
+    }
+
+    cmd_str = "sudo tc qdisc "+netem_operation+" dev "+ifb_iface+" "+
              netem_parent+" handle 10:0 netem";
 
     var ratelimit = getParam(netemPort.ratecontrol_rate, 1000000);
